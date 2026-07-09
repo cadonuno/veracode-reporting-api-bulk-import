@@ -85,7 +85,7 @@ def save_report_to_csv(output_file, flaw_list, fields_to_include):
             else:
                 csv_writer.writerow(flaw_list[0].keys())
                 for entry in flaw_list:
-                    csv_writer.writerow(entry.values())
+                    csv_writer.writerow([value.replace('\n', ' ').replace('\r', ' ').replace('\t', '    ').replace(',', '  ') if isinstance(value, str) else value for value in entry.values()])
             print(f"{INFO_PREFIX_COLOUR}Veracode report saved to: {RESET_STYLE}{INFO_SUFFIX_COLOUR}{output_file}{RESET_STYLE}")
             print()
         else:
@@ -224,7 +224,7 @@ def get_findings_for_all_pages(report_id, embedded_node, list_node_name):
     current_page = current_page + 1
 
     while current_page < max_page:
-        print(f"{INFO_PREFIX_COLOUR}Parsing page:{RESET_STYLE} {current_page}/{max_page}")
+        print(f"{INFO_PREFIX_COLOUR}Parsing page:{RESET_STYLE} {current_page}/{max_page-1}")
         next_page = get_report_data(report_id, current_page)
         if next_page and "_embedded" in next_page and list_node_name in next_page["_embedded"]:
             findings = findings + next_page["_embedded"][list_node_name]
@@ -341,8 +341,11 @@ def get_all_reports(base_name, start_date, end_date, directory, is_application_d
 
     if not directory:
         directory = './/'
+    
     if not base_name:
         base_name = "veracode_data_dump"
+
+    os.makedirs(directory, exist_ok=True)
 
     while current_start_date and current_start_date < end_date:
         current_start_date = get_report_for_start_date(base_name, current_start_date, end_date, directory, is_application_data, report_type, scan_types, fields_to_include, is_ending_on_today, include_tags)
