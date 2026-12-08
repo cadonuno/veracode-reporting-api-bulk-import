@@ -35,7 +35,7 @@ def update_api_base():
     if '-' in api_credential:
         prefix = api_credential.split('-')[0]
         if len(prefix) != 8:
-            raise VeracodeCredentialsError(
+            raise Exception(
                 'Credential {} starts with an invalid prefix'.format(api_credential))
         region_character = prefix[6].lower()
         if region_character == 'e':
@@ -43,7 +43,7 @@ def update_api_base():
         elif region_character == 'f':
             api_base = api_base.replace("{intance}", "us", 1)
         else:
-            raise VeracodeCredentialsError(
+            raise Exception(
                 'Credential {} contains invalid region character'.format(api_credential))
     else:
         api_base = api_base.replace("{intance}", "com", 1)
