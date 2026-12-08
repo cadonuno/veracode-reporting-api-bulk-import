@@ -331,7 +331,7 @@ def get_all_reports(base_name, start_date, end_date, directory, is_application_d
     print(f"    Base Name: {base_name if base_name else "veracode_data_dump (default)"}")
     print(f"    Start Date: {current_start_date}")
     print(f"    End Date: {end_date if end_date else "TODAY (default)"}")
-    print(f"    Taget Directory: {directory if directory else ".// (default)"}")
+    print(f"    Target Directory: {directory if directory else ".// (default)"}")
     print(f"    Application Data: {str(is_application_data) if is_application_data else "FALSE (default)"}")
     print(f"    Report Type: {report_type if report_type else "Findings (default)"}")
     print(f"    Scan Types: {str(passed_scan_types) if passed_scan_types else "ALL (default)"}")
