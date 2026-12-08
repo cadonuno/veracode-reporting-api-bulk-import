@@ -30,12 +30,23 @@ application_custom_fields = set()
 
 def update_api_base():
     global api_base
-    api_key_id, _ = get_credentials()
-    if api_key_id.startswith("vera01"):
-        api_base = api_base.replace("{intance}", "eu", 1)
+    api_credential, _ = get_credentials()
+
+    if '-' in api_credential:
+        prefix = api_credential.split('-')[0]
+        if len(prefix) != 8:
+            raise VeracodeCredentialsError(
+                'Credential {} starts with an invalid prefix'.format(api_credential))
+        region_character = prefix[6].lower()
+        if region_character == 'e':
+            api_base = api_base.replace("{intance}", "eu", 1)
+        elif region_character == 'f':
+            api_base = api_base.replace("{intance}", "us", 1)
+        else:
+            raise VeracodeCredentialsError(
+                'Credential {} contains invalid region character'.format(api_credential))
     else:
         api_base = api_base.replace("{intance}", "com", 1)
-
 
 def request_report(json_data):
     global api_base
