@@ -47,13 +47,13 @@ The reporting API returns all records modified during a time period, therefore, 
 
 If you have saved credentials as above you can run:
 
-    python veracode-reporting-api-bulk-import.py (arguments)
+    python veracode-reporting-api-bulk-import-v2.py (arguments)
 
 Otherwise you will need to set environment variables:
 
     export VERACODE_API_KEY_ID=<YOUR_API_KEY_ID>
     export VERACODE_API_KEY_SECRET=<YOUR_API_KEY_SECRET>
-    python veracode-reporting-api-bulk-import.py (arguments)
+    python veracode-reporting-api-bulk-import-v2.py (arguments)
 
 Arguments supported include:
 
@@ -66,3 +66,7 @@ Arguments supported include:
 * `--base_name`, `-bn` (optional): Base csv file name (default: veracode_data_dump)
 * `--scan_type`, `-st` Scan types to fetch, takes 0 or more. (if empty, defaults to all scan types available for report type)
 * `--include_tags`, `-it` (optional) Set to TRUE to include Application Profile Tags (requires application_data)
+V2 only:
+* `--first_found_start`, `-fs` Start date for the first found range in the format 'YYYY-MM-DD'
+* `--first_found_end`, `-fe` (optional) End date for the first found range in the format 'YYYY-MM-DD'
+* `--verbose`, `-v` (optional) Eable verbose output

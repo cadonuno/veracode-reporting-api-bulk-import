@@ -1,3 +1,4 @@
 requests>=2.21.0
 veracode-api-signing>=19.9.0
 colored>=2.2.4
+veracode-api-py>=0.9.68
