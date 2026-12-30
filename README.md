@@ -69,4 +69,5 @@ Arguments supported include:
 V2 only:
 * `--first_found_start`, `-fs` Start date for the first found range in the format 'YYYY-MM-DD'
 * `--first_found_end`, `-fe` (optional) End date for the first found range in the format 'YYYY-MM-DD'
+* `--period_size`, `-ps` (optional)  Size of each period for report generation (defaults to 180 days)
 * `--verbose`, `-v` (optional) Eable verbose output

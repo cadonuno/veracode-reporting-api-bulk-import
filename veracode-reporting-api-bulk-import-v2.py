@@ -19,7 +19,12 @@ INFO_SUFFIX_COLOUR = Fore.rgb(153, 217, 234)
 SUCCESS_PREFIX_COLOUR = Fore.rgb(30, 215, 96)
 DEBUG_PREFIX_COLOUR = Fore.rgb(255, 127, 39)
 
+RETRY_MAX_ATTEMPTS = 10
+RETRY_BASE_SECONDS = 2
+
 IS_DEBUG = False
+PERIOD_SIZE = 180
+
 
 max_poll_attempts=100
 poll_interval_seconds=15
@@ -56,6 +61,7 @@ def parse_arguments():
     parser.add_argument("-e", "--end_date", required=False, help="(optional) End date for the report range in the format 'YYYY-MM-DD' (defaults to today)")
     parser.add_argument("-fs", "--first_found_start", required=False, help="Start date for the first found range in the format 'YYYY-MM-DD'")
     parser.add_argument("-fe", "--first_found_end", required=False, help="(optional) End date for the first found range in the format 'YYYY-MM-DD'")
+    parser.add_argument("-ps", "--period_size", required=False, help="(optional) Size of each period for report generation (defaults to 180 days)")
     parser.add_argument("-d", "--directory", required=False, help="(optional) A directory to save the files to (defaults to current directory)")
     parser.add_argument("-a", "--application_data", required=False, help="(optional): Set to true to import additional fields from the Application Profile (defaults to false) * these additional fields are: Policy, Business Unit, Teams (comma-delimited list), and all custom fields (one per column).")
     parser.add_argument("-f", "--fields", required=False, help="(optional) Comma-delimited list of fields to include in the output files (defaults to all fields)")
@@ -67,27 +73,34 @@ def parse_arguments():
     return parser.parse_args()
 
 
-def request_report(report_parameters, report_type):
-    report_request_endpoint = f"{api_base}/analytics/{report_type}/report"
-    if IS_DEBUG:
-        print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Requesting report with endpoint: {report_request_endpoint}")
-        print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Requesting report with parameters:")
-        print(report_parameters)
-    response = requests.post(report_request_endpoint, auth=auth, headers=headers, json=report_parameters)
-    
-    if response and response.ok:
-        data = response.json()
-        print(f'{INFO_PREFIX_COLOUR}Report initialization successful.{RESET_STYLE} Report ID: {INFO_SUFFIX_COLOUR}{data["_embedded"]["id"]}{RESET_STYLE} ')
-        return data['_embedded']['id']
-    else:
-        print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} unable to create report {response.status_code}")
-        if response and response.json():
-            print(f"{WARNING_COLOUR}-- {response.json()}{RESET_STYLE}")
-        if IS_DEBUG and response:
-            print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} response is not ok")
-            print(response)
-        print()
-        return None
+def request_report(report_parameters, report_type, attempt = 1):
+    try:
+        report_request_endpoint = f"{api_base}/analytics/{report_type}/report"
+        if IS_DEBUG:
+            print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Requesting report with endpoint: {report_request_endpoint}")
+            print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Requesting report with parameters:")
+            print(report_parameters)
+        response = requests.post(report_request_endpoint, auth=auth, headers=headers, json=report_parameters)
+        
+        if response and response.ok:
+            data = response.json()
+            print(f'{INFO_PREFIX_COLOUR}Report initialization successful.{RESET_STYLE} Report ID: {INFO_SUFFIX_COLOUR}{data["_embedded"]["id"]}{RESET_STYLE} ')
+            return data['_embedded']['id']
+        else:
+            print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} unable to create report {response.status_code}")
+            if response and response.json():
+                print(f"{WARNING_COLOUR}-- {response.json()}{RESET_STYLE}")
+            if IS_DEBUG and response:
+                print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} response is not ok")
+                print(response)
+            print()
+            return None
+    except:
+        print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} Exception occurred while requesting report")
+        if attempt < RETRY_MAX_ATTEMPTS:
+            print(f"{WARNING_COLOUR}Retrying in {RETRY_BASE_SECONDS**(attempt+1)} seconds...{RESET_STYLE}")
+            time.sleep(RETRY_BASE_SECONDS*(attempt+1))
+            return request_report(report_parameters, report_type, attempt+1)
 
 def get_report_results(base_name, report_id, report_type, current_start_date, end_date, directory, is_application_data, fields_to_include, list_node_name, include_tags):
     if IS_DEBUG:
@@ -122,29 +135,39 @@ def get_report_results(base_name, report_id, report_type, current_start_date, en
             return
     print(f"{WARNING_COLOUR}Report timed out after {max_poll_attempts*poll_interval_seconds} seconds for range {current_start_date}-{end_date}.{RESET_STYLE} Try it later with id: {report_id}")
 
-def get_report_data(report_id, report_type, page):
+def get_report_data(report_id, report_type, page, attempt = 1):
     global api_base
     global headers
     global auth
-    report_status_endpoint = f"{api_base}/analytics/{report_type}/report/{report_id}{f'?page={page}' if page else ''}"
-    if IS_DEBUG:
-        print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Fetching report with endpoint: {report_status_endpoint}")
-        print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Fetching report for ID: {report_id}, page: {page}")
-    response = requests.get(report_status_endpoint, auth=auth, headers=headers)
-
-    if response.ok:
-        data = response.json()
+    try:
+        report_status_endpoint = f"{api_base}/analytics/{report_type}/report/{report_id}{f'?page={page}' if page else ''}"
         if IS_DEBUG:
-            print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Report response:")
-            print(data)
-        if data and data['_embedded']:
-            return data
-    else:
-        print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} unable to fetch report for id {report_id} and page {page}")
-        if response.json():
-            print(f"{WARNING_COLOUR}-- {response.json()}{RESET_STYLE}")
-        response.raise_for_status()
-        return None
+            print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Fetching report with endpoint: {report_status_endpoint}")
+            print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Fetching report for ID: {report_id}, page: {page}")
+        response = requests.get(report_status_endpoint, auth=auth, headers=headers)
+
+        if response.ok:
+            data = response.json()
+            if IS_DEBUG:
+                print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Report response:")
+                print(data)
+            if data and data['_embedded']:
+                return data
+        else:
+            print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} unable to fetch report for id {report_id} and page {page}")
+            if response.json():
+                print(f"{WARNING_COLOUR}-- {response.json()}{RESET_STYLE}")
+            response.raise_for_status()
+            return None
+    except:
+        print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} Exception occurred while fetching report for id {report_id} and page {page}")
+        if attempt < RETRY_MAX_ATTEMPTS:
+            print(f"{WARNING_COLOUR}Retrying in {RETRY_BASE_SECONDS**(attempt+1)} seconds...{RESET_STYLE}")
+            time.sleep(RETRY_BASE_SECONDS**(attempt+1))
+            return get_report_data(report_id, report_type, page, attempt+1)
+        else:
+            print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} Maximum retry attempts reached for report id {report_id} and page {page}. Skipping it.")
+            return None
 
 def save_report_to_csv(output_file, flaw_list, fields_to_include):
     if IS_DEBUG:
@@ -237,8 +260,8 @@ def get_application(app_id, attempt=0):
     global headers
     global auth
     global application_dict
-    global retry_max_attempts
-    global retry_wait_seconds
+    global RETRY_MAX_ATTEMPTS
+    global RETRY_BASE_SECONDS
 
     if app_id in application_dict:
         if IS_DEBUG:
@@ -249,31 +272,36 @@ def get_application(app_id, attempt=0):
     if IS_DEBUG:
         print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Fetching application with endpoint: {report_request_endpoint}")
         print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Fetching application for ID: {app_id}, attempt: {attempt}")
-    response = requests.get(report_request_endpoint, auth=auth, headers=headers)
+    try:
+        response = requests.get(report_request_endpoint, auth=auth, headers=headers)
 
-    if response.ok:
-        data = response.json()
-        if IS_DEBUG:
-            print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Application response:")
-            print(data)
-        if "_embedded" in data:
-            embedded = data["_embedded"]
-            if "applications" in embedded:
-                applications = embedded["applications"]
-                if applications:
-                    application = parse_application(applications[0])
-                    application_dict[app_id] = application
-                    return application
-        application_dict[app_id] = None
-        print(f"{WARNING_COLOUR}Unable to find application for ID: {RESET_STYLE}{app_id}")
-    else:
-        print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} unable to get application information for app {app_id}")
-        if response.json():
-            print(f"{WARNING_COLOUR}-- {response.json()}{RESET_STYLE}")
-        if attempt < retry_max_attempts:
-            time.sleep(retry_wait_seconds*(attempt+1))
+        if response.ok:
+            data = response.json()
+            if IS_DEBUG:
+                print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Application response:")
+                print(data)
+            if "_embedded" in data:
+                embedded = data["_embedded"]
+                if "applications" in embedded:
+                    applications = embedded["applications"]
+                    if applications:
+                        application = parse_application(applications[0])
+                        application_dict[app_id] = application
+                        return application
+            application_dict[app_id] = None
+            print(f"{WARNING_COLOUR}Unable to find application for ID: {RESET_STYLE}{app_id}")
+        else:
+            print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} unable to get application information for app {app_id}")
+            if response.json():
+                print(f"{WARNING_COLOUR}-- {response.json()}{RESET_STYLE}")
+    except:
+        if attempt < RETRY_MAX_ATTEMPTS:
+            print(f"{WARNING_COLOUR}Retrying in {RETRY_BASE_SECONDS**(attempt+1)} seconds...{RESET_STYLE}")
+            time.sleep(RETRY_BASE_SECONDS**(attempt+1))
             return get_application(app_id, attempt+1)
-        response.raise_for_status()
+        else:
+            print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} Maximum retry attempts reached for application id {app_id}. Skipping it.")
+            return None
 
 def add_custom_fields(flaw, custom_fields):
     global application_custom_fields
@@ -339,7 +367,7 @@ def get_findings_for_all_pages(report_id, report_type, embedded_node, list_node_
 
 
 def get_report_for_dates(base_name, current_start_date, end_date, first_found_start, first_found_end, directory, is_application_data, report_type, scan_types, fields_to_include, is_ending_on_today, include_tags):
-    end_date_for_period = current_start_date + datetime.timedelta(days=180)
+    end_date_for_period = current_start_date + datetime.timedelta(days=PERIOD_SIZE)
     if end_date_for_period >= end_date:
         if is_ending_on_today:
             end_date_for_period = None
@@ -429,6 +457,7 @@ def get_all_reports(base_name, start_date, end_date, first_found_start, first_fo
     print(f"    Scan Types: {str(passed_scan_types) if passed_scan_types else "ALL (default)"}")
     print(f"    Fields to Include: {str(fields_to_include) if fields_to_include else "ALL (default)"}")
     print(f"    Include Tags: {str(include_tags) if include_tags else "FALSE (default)"}")
+    print(f"    Period Size: {str(PERIOD_SIZE) if PERIOD_SIZE else "FALSE (default)"}")
     print()
 
     if not directory:
@@ -458,8 +487,14 @@ def main():
     first_found_start = args.first_found_start
     first_found_end = args.first_found_end
     global IS_DEBUG
+    global PERIOD_SIZE
     IS_DEBUG = args.verbose
+    PERIOD_SIZE = args.period_size if args.period_size else 180 #approximately 6 months, which is the range limit for the Veracode Reporting API
 
+
+    if PERIOD_SIZE > 180:
+        print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} Period size cannot be greater than 180 days.")
+        sys.exit(-1)
     if IS_DEBUG:
         print(f"{DEBUG_PREFIX_COLOUR}DEBUG:{RESET_STYLE} Main arguments:")
         print(args)
