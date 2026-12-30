@@ -24,6 +24,7 @@ RETRY_BASE_SECONDS = 2
 
 IS_DEBUG = False
 PERIOD_SIZE = 180
+MAX_CSV_ROWS = 1000000
 
 
 max_poll_attempts=100
@@ -126,7 +127,7 @@ def get_report_results(base_name, report_id, report_type, current_start_date, en
                 print(f"{INFO_PREFIX_COLOUR} - No data found for range:{RESET_STYLE} {current_start_date}-{end_date if end_date else "today"} - Skipping")
                 return
             output_file = f'{base_name} {current_start_date.strftime("%Y-%m-%d")} to {end_date.strftime("%Y-%m-%d") if end_date else datetime.date.today().strftime("%Y-%m-%d")}.csv'
-            save_report_to_csv(os.path.join(directory, output_file), parse_flaw_list(get_findings_for_all_pages(report_id, report_type,report_data['_embedded'], list_node_name), is_application_data, include_tags), fields_to_include)
+            save_report_to_csv_base(os.path.join(directory, output_file), parse_flaw_list(get_findings_for_all_pages(report_id, report_type,report_data['_embedded'], list_node_name), is_application_data, include_tags), fields_to_include)
             return
         elif status == "PROCESSING" or status == "SUBMITTED":
             time.sleep(poll_interval_seconds)
@@ -168,6 +169,17 @@ def get_report_data(report_id, report_type, page, attempt = 1):
         else:
             print(f"{ERROR_PREFIX_COLOUR}ERROR:{RESET_STYLE} Maximum retry attempts reached for report id {report_id} and page {page}. Skipping it.")
             return None
+
+def save_report_to_csv_base(output_file, flaw_list, fields_to_include):
+    if len(flaw_list) > MAX_CSV_ROWS:
+        print(f"{WARNING_COLOUR}WARNING:{RESET_STYLE} The report contains {len(flaw_list)} rows, which exceeds the maximum of {MAX_CSV_ROWS}. Splitting it.")
+        flaw_list_chunks = [flaw_list[i:i + MAX_CSV_ROWS] for i in range(0, len(flaw_list), MAX_CSV_ROWS)]
+        for chunk_index, flaw_list_chunk in enumerate(flaw_list_chunks):
+            chunk_output_file = f"{output_file[:-4]}_{chunk_index+1}.csv"
+            save_report_to_csv(chunk_output_file, flaw_list_chunk, fields_to_include)
+    else:
+        return save_report_to_csv(output_file, flaw_list, fields_to_include)
+        
 
 def save_report_to_csv(output_file, flaw_list, fields_to_include):
     if IS_DEBUG:
